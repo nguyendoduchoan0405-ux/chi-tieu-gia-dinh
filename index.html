@@ -1482,11 +1482,23 @@ const ddmm = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
 // Ngày sao kê / độ trễ của một tháng: chỉnh riêng trong the.thang[YYYY-MM], tháng không chỉnh dùng mặc định của thẻ.
 // chot riêng = ngày chốt kỳ sao kê tháng đó; tre riêng = độ trễ cho khoản quẹt trong tháng đó.
 const theCh = (the, k) => { const r = (the.thang && the.thang[k]) || {}; return { chot: r.chot ?? the.chot, tre: r.tre ?? (the.tre || 0), tt: r.tt ?? the.tt }; };
+const ttHien = v => typeof v === 'string' ? v.split('-').reverse().join('/') : v;   // 'YYYY-MM-DD' -> dd/mm/yyyy
+function docNgayTt(txt) {                                   // '03122026', '3/12/2026', '03-12-26' -> 'YYYY-MM-DD'; '3' -> 3 (ngày trong tháng); sai -> NaN
+  const so = (txt.match(/\d+/g) || []);
+  let d, m, y;
+  if (so.length === 1 && so[0].length === 8) [d, m, y] = [so[0].slice(0, 2), so[0].slice(2, 4), so[0].slice(4)].map(Number);
+  else if (so.length === 1 && so[0].length <= 2) { const n = Number(so[0]); return n >= 1 && n <= 31 ? n : NaN; }
+  else if (so.length === 3) { [d, m, y] = so.map(Number); if (y < 100) y += 2000; }
+  else return NaN;
+  const x = new Date(y, m - 1, d);
+  return x.getDate() === d && x.getMonth() === m - 1 ? `${y}-${pad(m)}-${pad(d)}` : NaN;
+}
 function kyCua(the, y, m) {
   const p = new Date(y, m - 2, 1), kp = `${p.getFullYear()}-${pad(p.getMonth() + 1)}`;
   const cuoi = ngayTrongThang(y, m, theCh(the, `${y}-${pad(m)}`).chot);
   const dau = ngayTrongThang(p.getFullYear(), p.getMonth() + 1, theCh(the, kp).chot); dau.setDate(dau.getDate() + 1);
   const c = theCh(the, `${y}-${pad(m)}`);
+  if (typeof c.tt === 'string') { const [a, b, d] = c.tt.split('-').map(Number); return { dau, cuoi, tt: new Date(a, b - 1, d) }; }   // ngày thanh toán đầy đủ (riêng tháng)
   const t = c.tt > c.chot ? new Date(y, m - 1, 1) : new Date(y, m, 1);   // hạn thanh toán rơi cùng tháng hoặc tháng sau ngày chốt
   return { dau, cuoi, tt: ngayTrongThang(t.getFullYear(), t.getMonth() + 1, c.tt) };
 }
@@ -1540,9 +1552,9 @@ function renderSk() {
   const tXem = `${pad(kySk.m)}/${kySk.y}`;
   $('cl-the').innerHTML = theTd.length ? theTd.map(t => {
     const r = (t.thang && t.thang[kXem]) || {}, c = theCh(t, kXem), han = c.chot - c.tre, kk = kyCua(t, kySk.y, kySk.m);
-    const ds = Object.keys(t.thang || {}).sort().map(k => { const x = t.thang[k]; return `<span class="cl-rieng">T${Number(k.slice(5))}/${k.slice(0, 4)}: ${[x.chot != null ? 'sao kê ' + x.chot : '', x.tre != null ? 'trễ ' + x.tre : '', x.tt != null ? 'thanh toán ' + x.tt : ''].filter(Boolean).join(', ')}<button data-bo="${t.id}" data-k="${k}" aria-label="Bỏ chỉnh riêng">✕</button></span>`; }).join('');
+    const ds = Object.keys(t.thang || {}).sort().map(k => { const x = t.thang[k]; return `<span class="cl-rieng">T${Number(k.slice(5))}/${k.slice(0, 4)}: ${[x.chot != null ? 'sao kê ' + x.chot : '', x.tre != null ? 'trễ ' + x.tre : '', x.tt != null ? 'thanh toán ' + ttHien(x.tt) : ''].filter(Boolean).join(', ')}<button data-bo="${t.id}" data-k="${k}" aria-label="Bỏ chỉnh riêng">✕</button></span>`; }).join('');
     return `<div class="cl-the1"><b>Thẻ ${esc(tenThe(t))}</b><div class="cl-nhan">Mặc định mọi tháng</div><div class="cl-o cl-o3"><label>Ngày sao kê<input data-the="${t.id}" data-f="chot" inputmode="numeric" value="${t.chot}"></label><label>Độ trễ (ngày)<input data-the="${t.id}" data-f="tre" inputmode="numeric" value="${t.tre || 0}"></label><label>Ngày thanh toán<input data-the="${t.id}" data-f="tt" inputmode="numeric" value="${t.tt}"></label></div>
-      <div class="cl-nhan">Riêng tháng ${tXem} (để trống = theo mặc định)</div><div class="cl-o cl-o3"><label>Ngày sao kê<input data-the="${t.id}" data-thang="${kXem}" data-f="chot" inputmode="numeric" placeholder="${t.chot}" value="${r.chot ?? ''}"></label><label>Độ trễ (ngày)<input data-the="${t.id}" data-thang="${kXem}" data-f="tre" inputmode="numeric" placeholder="${t.tre || 0}" value="${r.tre ?? ''}"></label><label>Ngày thanh toán<input data-the="${t.id}" data-thang="${kXem}" data-f="tt" inputmode="numeric" placeholder="${t.tt}" value="${r.tt ?? ''}"></label></div>
+      <div class="cl-nhan">Riêng tháng ${tXem} (để trống = theo mặc định)</div><div class="cl-o cl-o3"><label>Ngày sao kê<input data-the="${t.id}" data-thang="${kXem}" data-f="chot" inputmode="numeric" placeholder="${t.chot}" value="${r.chot ?? ''}"></label><label>Độ trễ (ngày)<input data-the="${t.id}" data-thang="${kXem}" data-f="tre" inputmode="numeric" placeholder="${t.tre || 0}" value="${r.tre ?? ''}"></label><label>Ngày thanh toán<input data-the="${t.id}" data-thang="${kXem}" data-f="tt" inputmode="numeric" placeholder="ddmmyyyy" value="${r.tt != null ? ttHien(r.tt) : ''}"></label></div>
       <small>Tháng ${tXem}: ${han >= 1 ? `quẹt đến hết ngày <b>${han}</b> thì trừ lương tháng đó; từ ngày <b>${han + 1}</b> trừ lương tháng sau.` : 'độ trễ lớn hơn ngày sao kê, mọi khoản quẹt đều trừ lương tháng sau.'} Kỳ ${ddmm(kk.dau)} - ${ddmm(kk.cuoi)}, hạn thanh toán <b>${ngayDayDu(kk.tt)}</b>.</small>${ds ? `<div class="cl-ds-rieng">Các tháng chỉnh riêng: ${ds}</div>` : ''}</div>`;
   }).join('') : '<small>Chưa khai báo thẻ. Bấm "+ Thẻ" ở trên.</small>';
   $('cl-the').querySelectorAll('button[data-bo]').forEach(b => { b.onclick = () => {
@@ -1557,7 +1569,8 @@ $('tq-sk').addEventListener('change', e => {
     const t = theTd.find(x => x.id === el.dataset.the), v = parseInt(el.value, 10), k = el.dataset.thang, f = el.dataset.f;
     if (t) {
       const x = (t.thang ||= {})[k] ||= {};
-      if (isNaN(v)) delete x[f]; else x[f] = f === 'tre' ? Math.min(15, Math.max(0, v)) : Math.min(31, Math.max(1, v));
+      if (f === 'tt' && el.value.trim()) { const n = docNgayTt(el.value); if (n === n) x.tt = n; }   // NaN (nhập sai) thì giữ giá trị cũ
+      else if (isNaN(v)) delete x[f]; else x[f] = f === 'tre' ? Math.min(15, Math.max(0, v)) : Math.min(31, Math.max(1, v));
       if (!Object.keys(x).length) delete t.thang[k];
       if (!Object.keys(t.thang).length) delete t.thang;
       luuThe();
