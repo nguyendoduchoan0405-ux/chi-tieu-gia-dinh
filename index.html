@@ -346,6 +346,10 @@
   .cl-khoi > small, .cl-gd small, .cl-the1 small { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
   .cl-khoi > small { padding: 4px 0 12px; }
   .cl-the1 { padding: 12px 0; border-top: 1px solid #eef0f3; } .cl-khoi h3 + div > .cl-the1:first-child { border-top: 0; }
+  .cl-nhan { font-size: 12px; font-weight: 600; color: #475569; margin-top: 8px; }
+  .cl-ds-rieng { margin-top: 6px; font-size: 12px; color: #64748b; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .cl-rieng { display: inline-flex; align-items: center; gap: 4px; background: #fff7ed; color: #c2410c; border-radius: 999px; padding: 2px 4px 2px 10px; }
+  .cl-rieng button { border: 0; background: none; color: #c2410c; font-size: 13px; padding: 2px 6px; }
   .cl-o { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 6px; }
   .cl-o label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #64748b; }
   .cl-o input { width: 100%; box-sizing: border-box; min-width: 0; padding: 8px 10px; font-size: 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
@@ -410,7 +414,7 @@
     <table id="sk-bang"><thead><tr><th>Thẻ</th><th>Kỳ</th><th>Thanh toán</th><th>Số tiền</th></tr></thead><tbody id="sk-ds"></tbody></table>
     <div class="cl-khoi"><h3 id="cl-dss-t"></h3><div id="cl-dss"></div></div>
     <div class="cl-khoi"><h3>Cài đặt thẻ</h3><div id="cl-the"></div></div>
-    <p class="cl-gc">Mỗi khoản thẻ trừ vào lương tháng có kỳ sao kê chứa ngày ghi sổ (ngày quẹt + độ trễ). Chạm thẻ để xem từng khoản, chạm nhãn T.. để chuyển kỳ bằng tay.</p>
+    <p class="cl-gc">Mỗi khoản thẻ trừ vào lương tháng có kỳ sao kê chứa ngày ghi sổ (ngày quẹt + độ trễ). Ngày sao kê/độ trễ chỉnh riêng chỉ áp cho tháng đó (độ trễ theo tháng quẹt). Chạm thẻ để xem từng khoản, chạm nhãn T.. để chuyển kỳ bằng tay.</p>
   </div>
   <div id="tq-vang" class="vg-nen" style="display:none">
     <div class="man-dau"><button class="lai" aria-label="Quay lại Tổng quan">‹</button><span>Lịch sử tích lũy vàng</span><button class="them" id="vg-them">+ Thêm</button></div>
@@ -1469,14 +1473,18 @@ $('ntm-xoa').onclick = () => {
 };
 
 // ----- Sao kê tín dụng: mỗi thẻ gắn với một nguồn tiền; kỳ sao kê = (ngày chốt tháng trước + 1) đến ngày chốt tháng này -----
-let theTd = docLS('the_td', []);                            // { id, nguon, soThe, nganHang, chot (ngày), tt (ngày) }
+let theTd = docLS('the_td', []);                            // { id, nguon, soThe, nganHang, chot (ngày), tt (ngày), tre, thang: {'YYYY-MM': {chot?, tre?}} }
 const luuThe = () => { ghiLS('the_td', theTd); window.dongBo?.hen(); };
 let kySk = { y: new Date().getFullYear(), m: new Date().getMonth() + 1 };
 const ngayTrongThang = (y, m, d) => new Date(y, m - 1, Math.min(d, new Date(y, m, 0).getDate()));   // kẹp ngày 31 vào tháng ngắn
 const ddmm = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+// Ngày sao kê / độ trễ của một tháng: chỉnh riêng trong the.thang[YYYY-MM], tháng không chỉnh dùng mặc định của thẻ.
+// chot riêng = ngày chốt kỳ sao kê tháng đó; tre riêng = độ trễ cho khoản quẹt trong tháng đó.
+const theCh = (the, k) => { const r = (the.thang && the.thang[k]) || {}; return { chot: r.chot ?? the.chot, tre: r.tre ?? (the.tre || 0) }; };
 function kyCua(the, y, m) {
-  const cuoi = ngayTrongThang(y, m, the.chot), p = new Date(y, m - 2, 1);
-  const dau = ngayTrongThang(p.getFullYear(), p.getMonth() + 1, the.chot); dau.setDate(dau.getDate() + 1);
+  const p = new Date(y, m - 2, 1), kp = `${p.getFullYear()}-${pad(p.getMonth() + 1)}`;
+  const cuoi = ngayTrongThang(y, m, theCh(the, `${y}-${pad(m)}`).chot);
+  const dau = ngayTrongThang(p.getFullYear(), p.getMonth() + 1, theCh(the, kp).chot); dau.setDate(dau.getDate() + 1);
   const t = the.tt > the.chot ? new Date(y, m - 1, 1) : new Date(y, m, 1);   // hạn thanh toán rơi cùng tháng hoặc tháng sau ngày chốt
   return { dau, cuoi, tt: ngayTrongThang(t.getFullYear(), t.getMonth() + 1, the.tt) };
 }
@@ -1491,11 +1499,11 @@ const klKhoa = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 const klCong = (k, n) => { const [y, m] = k.split('-').map(Number); return klKhoa(new Date(y, m - 1 + n, 1)); };
 const klTen = k => 'tháng ' + Number(k.slice(5));
 const klThe = it => it.nguon ? theTd.find(t => t.nguon === it.nguon) : undefined;
-const klHieuLuc = (it, the) => { const d = new Date(it.thoiGian); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + (the.tre || 0)); return d; };
+const klHieuLuc = (it, the) => { const d = new Date(it.thoiGian); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + theCh(the, klKhoa(d)).tre); return d; };
 function klKyTuDong(it) {
   const the = klThe(it);
   if (!the) return klKhoa(new Date(it.thoiGian));
-  const hl = klHieuLuc(it, the), chot = ngayTrongThang(hl.getFullYear(), hl.getMonth() + 1, the.chot).getDate();
+  const hl = klHieuLuc(it, the), chot = ngayTrongThang(hl.getFullYear(), hl.getMonth() + 1, theCh(the, klKhoa(hl)).chot).getDate();
   return hl.getDate() <= chot ? klKhoa(hl) : klCong(klKhoa(hl), 1);
 }
 const klKy = it => kyTay[it.id] || klKyTuDong(it);
@@ -1527,16 +1535,33 @@ function renderSk() {
   $('cl-dss-t').textContent = `Thẻ quẹt rồi, trừ vào ${klTen(kSau)} (${sau.length})`;
   $('cl-dss').innerHTML = sau.map(it => `<div class="cl-gd">${klIcon(it)}<div class="cl-t"><div>${esc(it.noiDung)}</div><small>${ddmm(new Date(it.thoiGian))} · ${esc(it.nguon)} · ghi sổ ${ddmm(klHieuLuc(it, klThe(it)))}</small></div><div class="cl-p"><b class="gm-chi">-${fmt(it.soTien)}</b>${klNhanKy(it)}</div></div>`).join('') || '<small>Không có khoản thẻ nào dời sang tháng sau.</small>';
   // Cài đặt nhanh ngày sao kê và độ trễ
+  const tXem = `${pad(kySk.m)}/${kySk.y}`;
   $('cl-the').innerHTML = theTd.length ? theTd.map(t => {
-    const han = t.chot - (t.tre || 0);
-    return `<div class="cl-the1"><b>Thẻ ${esc(tenThe(t))}</b><div class="cl-o"><label>Ngày sao kê<input data-the="${t.id}" data-f="chot" inputmode="numeric" value="${t.chot}"></label><label>Độ trễ ghi sổ (ngày)<input data-the="${t.id}" data-f="tre" inputmode="numeric" value="${t.tre || 0}"></label></div>
-      <small>${han >= 1 ? `Quẹt đến hết ngày <b>${han}</b> thì trừ lương tháng đó; từ ngày <b>${han + 1}</b> trừ lương tháng sau.` : 'Độ trễ lớn hơn ngày sao kê: mọi khoản quẹt đều trừ lương tháng sau.'}</small></div>`;
+    const r = (t.thang && t.thang[kXem]) || {}, c = theCh(t, kXem), han = c.chot - c.tre;
+    const ds = Object.keys(t.thang || {}).sort().map(k => { const x = t.thang[k]; return `<span class="cl-rieng">T${Number(k.slice(5))}/${k.slice(0, 4)}: ${[x.chot != null ? 'sao kê ' + x.chot : '', x.tre != null ? 'trễ ' + x.tre : ''].filter(Boolean).join(', ')}<button data-bo="${t.id}" data-k="${k}" aria-label="Bỏ chỉnh riêng">✕</button></span>`; }).join('');
+    return `<div class="cl-the1"><b>Thẻ ${esc(tenThe(t))}</b><div class="cl-nhan">Mặc định mọi tháng</div><div class="cl-o"><label>Ngày sao kê<input data-the="${t.id}" data-f="chot" inputmode="numeric" value="${t.chot}"></label><label>Độ trễ ghi sổ (ngày)<input data-the="${t.id}" data-f="tre" inputmode="numeric" value="${t.tre || 0}"></label></div>
+      <div class="cl-nhan">Riêng tháng ${tXem} (để trống = theo mặc định)</div><div class="cl-o"><label>Ngày sao kê<input data-the="${t.id}" data-thang="${kXem}" data-f="chot" inputmode="numeric" placeholder="${t.chot}" value="${r.chot ?? ''}"></label><label>Độ trễ ghi sổ (ngày)<input data-the="${t.id}" data-thang="${kXem}" data-f="tre" inputmode="numeric" placeholder="${t.tre || 0}" value="${r.tre ?? ''}"></label></div>
+      <small>Tháng ${tXem}: ${han >= 1 ? `quẹt đến hết ngày <b>${han}</b> thì trừ lương tháng đó; từ ngày <b>${han + 1}</b> trừ lương tháng sau.` : 'độ trễ lớn hơn ngày sao kê, mọi khoản quẹt đều trừ lương tháng sau.'}</small>${ds ? `<div class="cl-ds-rieng">Các tháng chỉnh riêng: ${ds}</div>` : ''}</div>`;
   }).join('') : '<small>Chưa khai báo thẻ. Bấm "+ Thẻ" ở trên.</small>';
+  $('cl-the').querySelectorAll('button[data-bo]').forEach(b => { b.onclick = () => {
+    const t = theTd.find(x => x.id === b.dataset.bo); if (!t || !t.thang) return;
+    delete t.thang[b.dataset.k]; if (!Object.keys(t.thang).length) delete t.thang; luuThe(); renderSk();
+  }; });
 }
 $('tq-sk').addEventListener('change', e => {
   const el = e.target;
   if (el.matches('.cl-ky select')) { if (el.value) kyTay[el.dataset.id] = el.value; else delete kyTay[el.dataset.id]; luuKyTay(); renderSk(); }
-  if (el.dataset.the) {
+  if (el.dataset.the && el.dataset.thang) {                // chỉnh riêng một tháng; để trống = bỏ chỉnh riêng
+    const t = theTd.find(x => x.id === el.dataset.the), v = parseInt(el.value, 10), k = el.dataset.thang, f = el.dataset.f;
+    if (t) {
+      const x = (t.thang ||= {})[k] ||= {};
+      if (isNaN(v)) delete x[f]; else x[f] = f === 'chot' ? Math.min(31, Math.max(1, v)) : Math.min(15, Math.max(0, v));
+      if (!Object.keys(x).length) delete t.thang[k];
+      if (!Object.keys(t.thang).length) delete t.thang;
+      luuThe();
+    }
+    renderSk();
+  } else if (el.dataset.the) {
     const t = theTd.find(x => x.id === el.dataset.the), v = parseInt(el.value, 10);
     if (t && !isNaN(v)) { t[el.dataset.f] = el.dataset.f === 'chot' ? Math.min(31, Math.max(1, v)) : Math.min(15, Math.max(0, v)); luuThe(); }
     renderSk();
@@ -1566,7 +1591,7 @@ $('sk-sau').onclick = () => doiKySk(1);
 let thSua = null;                                           // id thẻ đang sửa, null = thêm mới
 const ngayThu = t => { const n = soDuong(t); return n >= 1 && n <= 31 ? n : 0; };
 function docThm() {
-  const t = { id: thSua || newId(), nguon: $('thm-nguon').value, soThe: $('thm-so').value.trim(), nganHang: $('thm-nh').value.trim(), chot: ngayThu($('thm-chot').value), tt: ngayThu($('thm-tt').value), tre: Math.min(soDuong($('thm-tre').value), 15) };
+  const t = { id: thSua || newId(), nguon: $('thm-nguon').value, soThe: $('thm-so').value.trim(), nganHang: $('thm-nh').value.trim(), chot: ngayThu($('thm-chot').value), tt: ngayThu($('thm-tt').value), tre: Math.min(soDuong($('thm-tre').value), 15), thang: theTd.find(x => x.id === thSua)?.thang };
   if (!t.nguon) return { loi: 'Chọn nguồn tiền của thẻ.' };
   if (!t.chot || !t.tt) return { loi: 'Ngày chốt và ngày thanh toán phải từ 1 đến 31.' };
   return { t };
