@@ -147,7 +147,9 @@ window.dongBo = (() => {
     if (thayDoi) {
       xepNgay(); try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {}
       luuNguon(); lamMoiNguon(); ghi('tiet_kiem', tietKiem); ghi('the_td', theTd); ghi('vang', vang); ghi('vang_gia', vangGia); ghi('ngoai_te', ngoaiTe); ghi('ky_tay', kyTay);
-      if (!$('p-tq').contains(document.activeElement)) { renderTq(); renderMenuTq(); if ($('tq-tk').style.display !== 'none') renderTk(); if ($('tq-vang').style.display !== 'none') renderVang(); if ($('tq-sk').style.display !== 'none') renderSk(); }
+      // Chỉ hoãn vẽ lại khi đang gõ dở trong ô nhập ở tab Tổng quan (nút/select vẫn giữ focus trên iPhone, không tính)
+      const ae = document.activeElement, dangGo = $('p-tq').contains(ae) && (ae.matches('textarea, [contenteditable]') || (ae.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|file)$/.test(ae.type)));
+      if (!dangGo) { renderTq(); renderMenuTq(); if ($('tq-tk').style.display !== 'none') renderTk(); if ($('tq-vang').style.display !== 'none') renderVang(); if ($('tq-sk').style.display !== 'none') renderSk(); }
     }
   }
 
