@@ -1548,11 +1548,21 @@ function khoanCuaKy(the, k) {                              // chi của thẻ tr
   const key = klKhoa(k.tt);
   return items.filter(it => !laThu(it) && klThe(it) === the && klKy(it) === key).sort((a, b) => new Date(a.thoiGian) - new Date(b.thoiGian));
 }
+// Màn Sao kê xem theo THÁNG THANH TOÁN (Hoan chọn 2026-12-05): tìm kỳ sao kê của thẻ có hạn thanh toán rơi vào tháng y-m
+function kyTheoTt(the, y, m) {
+  const muc = `${y}-${pad(m)}`;
+  for (const d of [-1, 0, -2]) {
+    const x = new Date(y, m - 1 + d, 1), k = kyCua(the, x.getFullYear(), x.getMonth() + 1);
+    if (klKhoa(k.tt) === muc) return { k, sk: klKhoa(x) };
+  }
+  const x = new Date(y, m - 2, 1);                          // không kỳ nào trả trong tháng này: lấy kỳ sao kê tháng trước
+  return { k: kyCua(the, x.getFullYear(), x.getMonth() + 1), sk: klKhoa(x) };
+}
 function renderSk() {
-  $('sk-ten').textContent = `Kỳ sao kê tháng ${pad(kySk.m)}/${kySk.y}`;
+  $('sk-ten').textContent = `Thanh toán tháng ${pad(kySk.m)}/${kySk.y}`;
   let tong = 0;
   const hang = theTd.map(the => {
-    const k = kyCua(the, kySk.y, kySk.m), ds = khoanCuaKy(the, k), tien = ds.reduce((s, it) => s + it.soTien, 0), mo = moThe.has(the.id);
+    const { k } = kyTheoTt(the, kySk.y, kySk.m), ds = khoanCuaKy(the, k), tien = ds.reduce((s, it) => s + it.soTien, 0), mo = moThe.has(the.id);
     tong += tien;
     return `<tr data-id="${the.id}"><td>${mo ? '▾' : '▸'} ${esc(tenThe(the))}${the.nganHang ? '<br><small style="color:#777">' + esc(the.nganHang) + '</small>' : ''}</td><td>${ddmm(k.dau)} - ${ddmm(k.cuoi)}</td><td>${ngayDayDu(k.tt)}</td><td class="money chi">${fmt(tien)}</td></tr>`
       + (mo ? `<tr class="ct-the"><td colspan="4"><div class="ct-dong ct-dau"><span>Ngày</span><span>Nội dung</span><span>Số tiền</span></div>${ds.map(it => `<div class="ct-dong"><span>${ddmm(new Date(it.thoiGian))}</span><span>${esc(it.noiDung)}</span><span class="money chi">${fmt(it.soTien)}${klNhanKy(it)}</span></div>`).join('') || '<div style="color:#888">Chưa có khoản chi trong kỳ này</div>'}<a href="#" data-sua="${the.id}" style="font-size:13px;color:#1a73e8">Sửa thông tin thẻ</a></td></tr>` : '');
@@ -1567,12 +1577,12 @@ function renderSk() {
   $('cl-dss-t').textContent = `Thẻ quẹt rồi, trừ vào ${klTen(kSau)} (${sau.length})`;
   $('cl-dss').innerHTML = sau.map(it => `<div class="cl-gd">${klIcon(it)}<div class="cl-t"><div>${esc(it.noiDung)}</div><small>${ddmm(new Date(it.thoiGian))} · ${esc(it.nguon)} · ghi sổ ${ddmm(klHieuLuc(it, klThe(it)))}</small></div><div class="cl-p"><b class="gm-chi">-${fmt(it.soTien)}</b>${klNhanKy(it)}</div></div>`).join('') || '<small>Không có khoản thẻ nào dời sang tháng sau.</small>';
   // Cài đặt nhanh ngày sao kê và độ trễ
-  const tXem = `${pad(kySk.m)}/${kySk.y}`;
   $('cl-the').innerHTML = theTd.length ? theTd.map(t => {
-    const r = (t.thang && t.thang[kXem]) || {}, c = theCh(t, kXem), han = c.chot - c.tre, kk = kyCua(t, kySk.y, kySk.m);
+    const { k: kk, sk } = kyTheoTt(t, kySk.y, kySk.m), tXem = `${sk.slice(5)}/${sk.slice(0, 4)}`;   // chỉnh riêng theo kỳ sao kê đang hiện của thẻ này
+    const r = (t.thang && t.thang[sk]) || {}, c = theCh(t, sk), han = c.chot - c.tre;
     const ds = Object.keys(t.thang || {}).sort().map(k => { const x = t.thang[k]; return `<span class="cl-rieng">T${Number(k.slice(5))}/${k.slice(0, 4)}: ${[x.chot != null ? 'sao kê ' + x.chot : '', x.tre != null ? 'trễ ' + x.tre : '', x.tt != null ? 'thanh toán ' + ttHien(x.tt) : ''].filter(Boolean).join(', ')}<button data-bo="${t.id}" data-k="${k}" aria-label="Bỏ chỉnh riêng">✕</button></span>`; }).join('');
     return `<div class="cl-the1"><b>Thẻ ${esc(tenThe(t))}</b><div class="cl-nhan">Mặc định mọi tháng</div><div class="cl-o cl-o3"><label>Ngày sao kê<input data-the="${t.id}" data-f="chot" inputmode="numeric" value="${t.chot}"></label><label>Độ trễ (ngày)<input data-the="${t.id}" data-f="tre" inputmode="numeric" value="${t.tre || 0}"></label><label>Ngày thanh toán<input data-the="${t.id}" data-f="tt" inputmode="numeric" value="${t.tt}"></label></div>
-      <div class="cl-nhan">Riêng tháng ${tXem} (để trống = theo mặc định)</div><div class="cl-o cl-o3"><label>Ngày sao kê<input data-the="${t.id}" data-thang="${kXem}" data-f="chot" inputmode="numeric" placeholder="${t.chot}" value="${r.chot ?? ''}"></label><label>Độ trễ (ngày)<input data-the="${t.id}" data-thang="${kXem}" data-f="tre" inputmode="numeric" placeholder="${t.tre || 0}" value="${r.tre ?? ''}"></label><label>Ngày thanh toán<input data-the="${t.id}" data-thang="${kXem}" data-f="tt" inputmode="numeric" placeholder="ddmmyyyy" value="${r.tt != null ? ttHien(r.tt) : ''}"></label></div>
+      <div class="cl-nhan">Riêng kỳ sao kê tháng ${tXem} (để trống = theo mặc định)</div><div class="cl-o cl-o3"><label>Ngày sao kê<input data-the="${t.id}" data-thang="${sk}" data-f="chot" inputmode="numeric" placeholder="${t.chot}" value="${r.chot ?? ''}"></label><label>Độ trễ (ngày)<input data-the="${t.id}" data-thang="${sk}" data-f="tre" inputmode="numeric" placeholder="${t.tre || 0}" value="${r.tre ?? ''}"></label><label>Ngày thanh toán<input data-the="${t.id}" data-thang="${sk}" data-f="tt" inputmode="numeric" placeholder="ddmmyyyy" value="${r.tt != null ? ttHien(r.tt) : ''}"></label></div>
       <small>Kỳ sao kê tháng ${tXem}: ${ddmm(kk.dau)} - ${ddmm(kk.cuoi)}, hạn thanh toán <b>${ngayDayDu(kk.tt)}</b>, trừ lương <b>${klTen(klKhoa(kk.tt))}</b>. ${han >= 1 ? `Quẹt trong tháng đến hết ngày ${han} thì vào kỳ này, từ ngày ${han + 1} sang kỳ sau.` : 'Độ trễ lớn hơn ngày sao kê, khoản quẹt trong tháng đều sang kỳ sau.'}</small>${ds ? `<div class="cl-ds-rieng">Các tháng chỉnh riêng: ${ds}</div>` : ''}</div>`;
   }).join('') : '<small>Chưa khai báo thẻ. Bấm "+ Thẻ" ở trên.</small>';
   $('cl-the').querySelectorAll('button[data-bo]').forEach(b => { b.onclick = () => {
