@@ -91,7 +91,10 @@ window.dongBo = (() => {
     const co = new Set(items.map(x => x.id));
     for (const id of Object.keys(da)) if (!id.startsWith('__') && !co.has(id)) len.push({ id, noi_dung: '', so_tien: 0, thoi_gian: new Date().toISOString(), nguon: '', cau_goc: '', xoa: true });
     if (len.length) {
-      await api('/expenses?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(len) });
+      // PostgREST đòi mọi dòng trong một lần gửi có cùng bộ cột (dòng có ảnh thêm co_anh): gom theo bộ cột rồi gửi từng nhóm
+      const nhom = new Map();
+      for (const h of len) { const k = Object.keys(h).sort().join(); (nhom.get(k) || nhom.set(k, []).get(k)).push(h); }
+      for (const g of nhom.values()) await api('/expenses?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(g) });
       for (const h of len) {
         if (h.xoa) { delete da[h.id]; if (anhLen.has(h.id)) { await xoaAnh(h.id); anhLen.delete(h.id); ghi('sync_anh', [...anhLen]); } }
         else da[h.id] = chup(h);
