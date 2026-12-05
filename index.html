@@ -657,12 +657,22 @@ const kho = (() => {
 const chon = new Set();                                     // id các dòng đang được tích
 
 // ----- Nguồn tiền: danh sách dùng chung cho cả cột, mỗi dòng chọn một nguồn -----
-const NGUON_MAC = ['Vợ', 'Chồng', 'Visa Online', 'mDigi', 'Shinhan', 'HSBC'];
+const QUY_CHUNG = 'Quỹ chung';                              // nguồn "Vợ" cũ thực chất là quỹ chung (đổi tên 2026-12)
+const NGUON_MAC = [QUY_CHUNG, 'Chồng', 'Visa Online', 'mDigi', 'Shinhan', 'HSBC'];
 const docLS = (k, mac) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? mac; } catch { return mac; } };
 const ghiLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let nguonDs = docLS('nguon_ds', NGUON_MAC);
 let nguonMd = docLS('nguon_md', '');                      // nguồn mặc định: các khoản mới (nói, gõ, quét ảnh) tự điền
 items.forEach(it => { if (it.nguon === undefined) it.nguon = ''; });
+// Đổi nguồn "Vợ" -> "Quỹ chung" một lần trên mỗi máy (khoản cũ + danh sách nguồn), rồi đồng bộ lên như sửa bình thường
+const doiVoQuy = ds => ds.includes(QUY_CHUNG) ? ds.filter(n => n !== 'Vợ') : ds.map(n => n === 'Vợ' ? QUY_CHUNG : n);
+if (!docLS('doi_quy_chung', false)) {
+  nguonDs = doiVoQuy(nguonDs);
+  items.forEach(it => { if (it.nguon === 'Vợ') it.nguon = QUY_CHUNG; });
+  ghiLS('nguon_ds', nguonDs); try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {}
+  ghiLS('doi_quy_chung', true);
+}
+if (nguonDs.includes(QUY_CHUNG)) { nguonMd = QUY_CHUNG; ghiLS('nguon_md', nguonMd); }   // mỗi lần mở app nguồn mặc định về Quỹ chung
 const luuNguon = () => { ghiLS('nguon_ds', nguonDs); ghiLS('nguon_md', nguonMd); window.dongBo?.hen(); };
 
 function tuyChonNguon(chon, coSua) {
@@ -1301,6 +1311,10 @@ async function docSaoLuu(file) {
     if (loai === 'anh') { try { const a = JSON.parse(txt); const m = kq.anh.get(a.k) || { n: a.n, p: [] }; m.p[a.i] = a.d; kq.anh.set(a.k, m); } catch {} return; }
     try { const v = JSON.parse(txt); if (Array.isArray(kq[loai])) { if (v && v.id) kq[loai].push(v); } else kq[loai] = v; } catch {}
   });
+  if (!Array.isArray(kq.nguon_ds) || !kq.nguon_ds.includes(QUY_CHUNG)) {     // file sao lưu trước khi đổi "Vợ" -> "Quỹ chung"
+    if (Array.isArray(kq.nguon_ds)) kq.nguon_ds = doiVoQuy(kq.nguon_ds);
+    kq.chitieu.forEach(it => { if (it.nguon === 'Vợ') it.nguon = QUY_CHUNG; });
+  }
   return kq;
 }
 function tronTheoId(hien, moi) {

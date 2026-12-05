@@ -28,6 +28,7 @@ App ghi chi tiêu gia đình cho Hoan và vợ. Chạy trên iPhone (Safari, PWA
 ## Quy ước dữ liệu
 - Mỗi dòng: `{id, noiDung, soTien (luôn dương), thoiGian (ISO), nguon, cauGoc, anh}`.
 - Thu hay chi KHÔNG lưu, suy ra từ nội dung (`laThu`): có lương/thưởng/thu nhập/thu khác là thu, còn lại là chi.
+- Nguồn "Quỹ chung" (`QUY_CHUNG`) = tên mới của nguồn "Vợ" cũ (vốn là quỹ chung); "Chồng" = tiền riêng của chồng. Đổi một lần mỗi máy (cờ localStorage `doi_quy_chung`), file sao lưu cũ cũng tự đổi khi nhập. Mỗi lần mở app nguồn mặc định `nguon_md` về Quỹ chung.
 - Nguồn tiền: danh sách chung (localStorage `nguon_ds`, đồng bộ qua bảng `cai_dat`); lọc/xuất riêng theo nguồn ở tab Sổ giao dịch.
 - localStorage: `chitieu`, `nguon_ds`, `nguon_md`, `sync_*`; ảnh trong IndexedDB `chitieu_anh`.
 
